@@ -545,6 +545,10 @@ impl IEditorPlugin for TerminalPanel {
         panel.set_custom_minimum_size(Vector2::new(0.0, 300.0));
         self.base_mut()
             .add_control_to_bottom_panel(&panel, "Terminal");
+        // Both docks are titled "Terminal"; layouts are saved by key, so keep them unique.
+        if let Some(mut dock) = panel.get_parent() {
+            dock.set("layout_key", &"godotty_bottom_panel".to_variant());
+        }
         self.panel = Some(panel);
 
         let mut main = TerminalTabs::new_alloc();
@@ -552,7 +556,15 @@ impl IEditorPlugin for TerminalPanel {
         main.set_h_size_flags(SizeFlags::EXPAND_FILL);
         main.set_visible(false);
         if let Some(mut screen) = EditorInterface::singleton().get_editor_main_screen() {
+            // Godot 4.8 calls back into this plugin from inside add_child.
+            let guard = self.base_mut();
             screen.add_child(&main);
+            // 4.8 stores the dock it created here; 4.7 has no main screen dock.
+            if guard.has_meta("_dock")
+                && let Ok(mut dock) = guard.get_meta("_dock").try_to::<Gd<Object>>()
+            {
+                dock.set("layout_key", &"godotty_main_screen".to_variant());
+            }
         }
         self.main = Some(main);
 
